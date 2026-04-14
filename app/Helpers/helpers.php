@@ -8,8 +8,8 @@ if (!function_exists('tz')) {
         if (!$date) return null;
 
         // Ambil timezone user kalau login
-        if (!$timezone && auth()->guard()->check()) {
-            $timezone = auth()->guard()->user()->timezone;
+        if (!$timezone && auth('sanctum')->check()) {
+            $timezone = auth_user()->timezone;
         }
 
         // fallback

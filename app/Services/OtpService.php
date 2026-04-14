@@ -10,55 +10,72 @@ use Illuminate\Support\Facades\Hash;
 
 class OtpService
 {
-    public function generate($user)
+    public function generate(User $user, string $type = 'email_verification')
     {
-        $plainOtp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        // 🔥 hapus OTP lama untuk type yang sama
+        Otp::where('user_id', $user->id)
+            ->where('type', $type)
+            ->delete();
 
-        Otp::updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'otp' => Hash::make($plainOtp),
-                'expires_at' => now()->addMinutes(5),
-                'last_sent_at' => now(),
-                'attempts' => 0
-            ]
-        );
+        $otp = rand(100000, 999999);
 
-        return $plainOtp;
+        Otp::create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'otp' => Hash::make($otp),
+            'expires_at' => now()->addMinutes(5),
+            'last_sent_at' => now(),
+        ]);
+
+        return $otp;
     }
 
-    public function verify($user, $otp)
+    public function verify($user, $otp, string $type = 'email_verification')
     {
-        $record = Otp::where('user_id', $user->id)->first();
-        
+        $record = Otp::where('user_id', $user->id)
+            ->byType($type)
+            ->active()
+            ->latest()
+            ->first();
+
         if (!$record) {
             throw new \Exception('OTP tidak ditemukan');
         }
 
-        // cek brute force
-        if ($record->attempts >= 5) {
+        if ($record->isMaxAttempt()) {
             throw new \Exception('Terlalu banyak percobaan');
         }
 
-        // cek expired
-        if (now()->gt($record->expires_at)) {
+        if ($record->isExpired()) {
             throw new \Exception('OTP sudah kadaluarsa');
         }
 
-        // 🔥 cek hash
         if (!Hash::check($otp, $record->otp)) {
-            $record->increment('attempts');
+            $record->incrementAttempt();
             throw new \Exception('OTP salah');
         }
+
+        $record->markAsUsed();
 
         return true;
     }
 
-    public function canResend(User $user): bool
+    public function canResend(User $user, string $type = 'change_email', ?string $newEmail = null): bool
     {
-        $otp = Otp::where('user_id', $user->id)->first();
+        $otp = Otp::where('user_id', $user->id)
+            ->where('type', $type)
+            ->latest()
+            ->first();
 
-        if (!$otp || !$otp->last_sent_at) {
+        if (!$otp) {
+            return true;
+        }
+
+        if ($newEmail && $user->email_pending !== $newEmail) {
+            return true;
+        }
+
+        if (!$otp->last_sent_at) {
             return true;
         }
 

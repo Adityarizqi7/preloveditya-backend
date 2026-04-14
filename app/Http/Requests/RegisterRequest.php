@@ -26,7 +26,8 @@ class RegisterRequest extends FormRequest
             'name' => 'required|string',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
-            'timezone' => 'nullable|timezone'
+            'timezone' => 'required|timezone',
+            'is_buyer' => 'required|boolean'
         ];
     }
 }

@@ -25,6 +25,7 @@ class SigninRequest extends FormRequest
         return [
             'email' => 'required|email',
             'password' => 'required|string',
+            'last_page_visited' => 'nullable|string'
         ];
     }
 }

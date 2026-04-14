@@ -13,12 +13,17 @@ return new class extends Migration
     {
         Schema::create('otps', function (Blueprint $table) {
             $table->id();
+            $table->uuid('uuid')->unique();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('type');
             $table->string('otp');
             $table->integer('attempts')->default(0);
+            $table->integer('max_attempts')->default(5);
             $table->timestamp('expires_at');
             $table->timestamp('last_sent_at')->nullable();
+            $table->boolean('is_used')->default(false);
             $table->timestamps();
+            $table->index(['user_id', 'type']);
         });
     }
 
